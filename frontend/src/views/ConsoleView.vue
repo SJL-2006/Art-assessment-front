@@ -11,20 +11,7 @@
         </span>
       </a>
 
-      <div class="role-card">
-        <p class="role-label">当前管理身份</p>
-        <div class="role-switch">
-          <button
-            v-for="r in roleOptions"
-            :key="r.key"
-            class="role-btn"
-            :class="{ active: role === r.key }"
-            :title="r.name"
-            @click="switchRole(r.key)"
-          >
-            <span>{{ r.name }}</span>
-          </button>
-        </div>
+      <div class="scope-box">
         <div class="scope-line">
           <AppIcon :name="roleInfo.icon" :size="14" />
           {{ roleInfo.scope }}
@@ -110,7 +97,6 @@ import { toast } from '../data/toast'
 import {
   db,
   menus,
-  roleOptions,
   roleMeta,
   publishStatus,
   schoolsForRole
@@ -144,8 +130,8 @@ const currentKey = computed(() => {
 
 const mobileOpen = ref(false)
 
-// 管理身份：学校端 / 区县端 / 市州端，支持登录时 ?role= 指定，也支持侧栏内切换
-const validRoles = roleOptions.map(r => r.key)
+// 管理身份：学校端 / 区县端 / 市州端，仅从登录成功后的角色参数与本地记录确定
+const validRoles = ['school', 'district', 'city']
 const queryRole = route.query.role
 const savedRole = localStorage.getItem('art-console-role')
 const role = ref(
@@ -180,13 +166,6 @@ function badgeOf(key) {
   if (key === 'papers') return draftCount.value || ''
   if (key === 'publish') return ongoingCount.value || ''
   return ''
-}
-
-function switchRole(key) {
-  if (role.value === key) return
-  role.value = key
-  mobileOpen.value = false
-  toast(`已切换至${roleMeta[key].name}`, 'info')
 }
 
 function navigate(key) {

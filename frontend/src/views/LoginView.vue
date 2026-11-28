@@ -56,7 +56,7 @@
         </button>
       </div>
 
-      <button class="submit" :disabled="!selected" @click="doLogin">
+      <button class="submit" :disabled="!selected" @click="handleLoginClick">
         <span>{{ loading ? '正在进入…' : '进入系统' }}</span>
         <svg v-if="!loading" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
@@ -65,12 +65,32 @@
 
       <p class="tip">首次使用？<button class="inline-link" type="button" @click="$router.push('/register')">立即注册</button></p>
     </div>
+
+    <BaseModal v-model="loginModalVisible" :title="modalTitle" subtitle="请输入对应管理员账号和密码" width="420px">
+      <div class="modal-login-form">
+        <div class="admin-input-row">
+          <label>账号</label>
+          <input v-model.trim="account" type="text" placeholder="请输入管理员账号" />
+        </div>
+        <div class="admin-input-row">
+          <label>密码</label>
+          <input v-model="password" type="password" placeholder="请输入密码" />
+        </div>
+        <p v-if="loginError" class="login-error">{{ loginError }}</p>
+      </div>
+
+      <template #footer>
+        <button class="modal-cancel" type="button" @click="closeLoginModal">取消</button>
+        <button class="modal-submit" type="button" @click="doLogin">确认登录</button>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BaseModal from '../components/BaseModal.vue'
 import { api } from '../api'
 import bgUrl from '../assets/login-bg.jpg'
 
@@ -78,6 +98,21 @@ const route = useRoute()
 const router = useRouter()
 const selected = ref('')
 const loading = ref(false)
+const account = ref('')
+const password = ref('')
+const loginError = ref('')
+const loginModalVisible = ref(false)
+
+const adminAccountMap = {
+  school: { username: 'yzq1_admin', password: '123456' },
+  district: { username: 'yzq_admin', password: '123456' },
+  city: { username: 'yzs_admin', password: '123456' },
+}
+
+const modalTitle = computed(() => {
+  const role = roles.find(r => r.key === selected.value)
+  return role ? `${role.title}登录` : '登录'
+})
 
 // 七类身份：学生、教师、学校 / 区县 / 市州管理员、省级管理员、题库管理员
 const iconBase = 'viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
@@ -138,8 +173,47 @@ onMounted(() => {
   selected.value = route.query.role || ''
 })
 
+watch(selected, (value) => {
+  if (adminAccountMap[value]) {
+    account.value = adminAccountMap[value].username
+    password.value = adminAccountMap[value].password
+    loginError.value = ''
+  } else {
+    account.value = ''
+    password.value = ''
+    loginError.value = ''
+  }
+})
+
+function handleLoginClick() {
+  if (!selected.value || loading.value) return
+
+  if (adminAccountMap[selected.value]) {
+    loginModalVisible.value = true
+    return
+  }
+
+  doLogin()
+}
+
+function closeLoginModal() {
+  loginModalVisible.value = false
+  loginError.value = ''
+}
+
 async function doLogin() {
   if (!selected.value || loading.value) return
+
+  if (adminAccountMap[selected.value]) {
+    const cur = adminAccountMap[selected.value]
+    if (account.value.trim() !== cur.username || password.value.trim() !== cur.password) {
+      loginError.value = '账号或密码错误，请使用对应管理员账号登录。'
+      return
+    }
+    loginError.value = ''
+    loginModalVisible.value = false
+  }
+
   loading.value = true
   const target = roles.find(r => r.key === selected.value)?.to || '/student/dashboard'
   try {
@@ -237,6 +311,79 @@ async function doLogin() {
   font-weight: 700;
   letter-spacing: 1px;
   color: #1f2a44;
+}
+
+.modal-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-input-row label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #53657f;
+}
+
+.admin-input-row input {
+  height: 42px;
+  border: 1px solid #e4eaf3;
+  border-radius: 10px;
+  background: #f9fbff;
+  padding: 0 12px;
+  outline: none;
+  font-size: 14px;
+  color: #1f2a44;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.admin-input-row input:focus {
+  border-color: #7aaeff;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(108, 153, 255, 0.08);
+}
+
+.login-error {
+  margin: 0;
+  font-size: 12px;
+  color: #d64545;
+}
+
+.modal-cancel,
+.modal-submit {
+  min-width: 94px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 9px 15px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.modal-cancel {
+  background: #f3f6fb;
+  color: #465571;
+  border-color: #ebeff5;
+}
+
+.modal-submit {
+  background: linear-gradient(135deg, #4f9cf9, #7b6cf0);
+  color: white;
+  box-shadow: 0 8px 18px rgba(90, 121, 255, 0.18);
+}
+
+.modal-submit:hover {
+  box-shadow: 0 10px 20px rgba(90, 121, 255, 0.22);
+}
+
+.modal-cancel:hover {
+  background: #edf3ff;
 }
 
 .title {
